@@ -175,3 +175,8 @@ docker run --rm --network finops-test -v "$PWD/backend:/w" -w /w -e PYTHONPATH=/
   sh -c "pip install -q -r requirements-dev.txt && python -m pytest -q"
 docker rm -f finops-test-pg && docker network rm finops-test
 ```
+## Autoria
+
+Site [Nisabase](https://finops-analytics.onrender.com/)
+
+Projeto independente desenvolvido por **Yasmin Rocha**.
