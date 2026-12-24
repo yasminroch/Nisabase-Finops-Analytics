@@ -136,10 +136,11 @@ Sem as obrigatórias, a aplicação não inicia.
 |---|---|
 | Acesso sem login | Todas as rotas de dados exigem sessão, e um teste falha se surgir uma rota não classificada |
 | Roubo de sessão | Cookie `HttpOnly`, `Secure` e `SameSite=Strict`; expira em 2 horas |
-| Acesso de quem saiu | O usuário é conferido no banco a cada requisição |
+| Acesso de quem saiu | Sair cancela a sessão no servidor, e o usuário é conferido no banco a cada requisição |
+| Dados digitados em mensagens de erro | Os erros informam só o nome do campo, nunca o valor |
 | Senhas | Argon2 no banco; limite de tentativas por conta e por IP |
 | Cadastro indevido | Só administradores criam usuários |
-| SQL malicioso, do usuário ou da IA | Aceita um único `SELECT` sobre tabelas conhecidas; o DuckDB roda sem acesso a arquivos ou rede, com limites de tempo, memória, linhas e consultas simultâneas |
+| SQL malicioso, do usuário ou da IA | Aceita um único `SELECT` sobre tabelas conhecidas; o DuckDB roda sem acesso a arquivos ou rede, em um processo isolado com limites de tempo, memória e linhas. Se ele cair, outro assume e o site segue no ar |
 | Ataques via navegador | CSP, HSTS, bloqueio de iframe e proteção contra CSRF |
 | Upload | Só administradores, até 5 MB; nunca substitui as tabelas originais |
 | Vazamento pelo git | `.gitignore` bloqueia `.env` e qualquer planilha além da base fictícia |

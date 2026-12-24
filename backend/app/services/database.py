@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS chat_history (
     sql_query TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
+CREATE TABLE IF NOT EXISTS revoked_sessions (
+    id VARCHAR(64) PRIMARY KEY,
+    expires_at TIMESTAMPTZ NOT NULL
+);
 CREATE TABLE IF NOT EXISTS uploaded_datasets (
     id SERIAL PRIMARY KEY,
     filename VARCHAR(255) NOT NULL,
@@ -65,6 +69,28 @@ def get_user(email: str) -> dict | None:
     with cursor() as cur:
         cur.execute("SELECT * FROM users WHERE email = %s", (email,))
         return cur.fetchone()
+
+
+def get_session_user(email: str, session_id: str) -> dict | None:
+    """Usuário da sessão, ou None se ele foi removido ou se a sessão foi encerrada."""
+    with cursor() as cur:
+        cur.execute(
+            "SELECT email, name, role FROM users WHERE email = %s "
+            "AND NOT EXISTS (SELECT 1 FROM revoked_sessions WHERE id = %s)",
+            (email, session_id),
+        )
+        return cur.fetchone()
+
+
+def revoke_session(session_id: str, expires_at: int) -> None:
+    """Guarda a sessão encerrada até a data em que ela expiraria sozinha."""
+    with cursor() as cur:
+        cur.execute("DELETE FROM revoked_sessions WHERE expires_at < NOW()")
+        cur.execute(
+            "INSERT INTO revoked_sessions (id, expires_at) VALUES (%s, to_timestamp(%s)) "
+            "ON CONFLICT (id) DO NOTHING",
+            (session_id, expires_at),
+        )
 
 
 def list_users() -> list[dict]:

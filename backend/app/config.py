@@ -31,9 +31,8 @@ class Settings(BaseSettings):
     query_timeout_seconds: float = 10
     query_max_rows: int = 1000
     query_max_result_bytes: int = 5 * 1024 * 1024
-    # Quanto a memória pode crescer após a carga (~135 MB). Cabe nos 512 MB da instância:
-    # a consulta falha antes de o servidor ser derrubado.
-    memory_growth_mb: int = 280
+    # Quanto o processo de consultas pode crescer; com a aplicação, cabe em 512 MB.
+    query_memory_mb: int = 200
     worker_threads: int = 10
     max_body_bytes: int = 5 * 1024 * 1024
 

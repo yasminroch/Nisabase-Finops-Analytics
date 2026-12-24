@@ -88,7 +88,7 @@ def test_consultas_recusadas(db, sql):
 def test_motor_bloqueia_mesmo_sem_a_validacao(db, sql):
     """Segunda barreira: ignora validate() e fala direto com o DuckDB."""
     with pytest.raises(duckdb.Error):
-        db._conn.cursor().execute(sql).fetchall()
+        db.engine.conn.cursor().execute(sql).fetchall()
 
 
 def test_tempo_limite(db):
@@ -127,6 +127,26 @@ def test_abuso_de_recursos_nao_derruba_o_servidor(db, sql):
     assert db.query("SELECT COUNT(*) FROM dim_users")[1] == [[420]]
 
 
+def test_ataques_repetidos_nao_degradam_o_servico(db):
+    for _ in range(8):
+        with pytest.raises(QueryRejected, match="memória"):
+            db.query("SELECT length(s) FROM (" + DOBRA + ")")
+        assert db.query("SELECT COUNT(*) FROM dim_users")[1] == [[420]]
+
+
+def test_processo_morto_e_substituido(db):
+    db.sandbox._process.kill()
+    db.sandbox._process.join()
+    with pytest.raises(QueryRejected):
+        db.query("SELECT 1")
+    assert db.query("SELECT 1")[1] == [[1]]
+
+
+def test_paineis_nao_dependem_do_processo_de_consultas(db):
+    with db.sandbox._lock:
+        assert db.records("SELECT COUNT(*) AS n FROM dim_users") == [{"n": 420}]
+
+
 def test_limite_de_linhas(db):
     _, rows, truncated = db.query("SELECT * FROM user_activity")
     assert len(rows) == 1000 and truncated
@@ -139,3 +159,15 @@ def test_upload_nao_sobrescreve_tabela_original(db):
             db.load_upload(name, frame)
     db.load_upload("up_teste", frame)
     assert db.query("SELECT * FROM up_teste")[1] == [[1], [2]]
+
+
+def test_upload_preserva_tipos_e_valores(db):
+    frame = pd.DataFrame({
+        "texto": ['com "aspas", vírgula', "duas\nlinhas", None],
+        "inteiro": [1, 2, 3], "decimal": [1.5, None, 3.0], "logico": [True, False, True],
+        "codigo": ["007", "010", "1e5"],
+    })
+    db.load_upload("up_tipos", frame)
+    sql = "SELECT * FROM up_tipos"
+    assert db.query(sql)[1] == [list(r.values()) for r in db.records(sql)]
+    assert db.query("SELECT codigo, typeof(inteiro) FROM up_tipos")[1][0] == ["007", "BIGINT"]

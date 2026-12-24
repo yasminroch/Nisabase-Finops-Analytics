@@ -89,7 +89,7 @@ def test_cookie_protegido_e_sem_token_no_corpo(anon):
 def test_token_forjado(anon):
     for secret, alg in (("outro-segredo-" + "x" * 30, "HS256"), (None, "none")):
         token = jwt.encode(
-            {"sub": ADMIN["email"], "iss": security.ISSUER, "exp": 9999999999}, secret, algorithm=alg
+            {"sub": ADMIN["email"], "iss": security.ISSUER, "jti": "x", "exp": 9999999999}, secret, algorithm=alg
         )
         anon.cookies.set("session", token)
         assert anon.get("/api/auth/me").status_code == 401
@@ -105,6 +105,39 @@ def test_limite_de_tentativas_de_login(anon):
 def test_csrf():
     client = TestClient(app)
     assert client.post("/api/auth/login", json=ADMIN).status_code == 403
+
+
+def test_sair_cancela_o_token(admin):
+    other = TestClient(app, headers=FETCH)
+    other.post("/api/auth/login", json=ADMIN)
+    stolen = TestClient(app, headers=FETCH)
+    stolen.cookies.set("session", admin.cookies["session"])
+    assert stolen.get("/api/auth/me").status_code == 200
+
+    assert admin.post("/api/auth/logout").status_code == 200
+    assert stolen.get("/api/auth/me").status_code == 401
+    # Sair em um aparelho não derruba os demais.
+    assert other.get("/api/auth/me").status_code == 200
+
+
+def test_sair_sem_sessao(anon):
+    assert anon.post("/api/auth/logout").status_code == 200
+
+
+def test_erro_de_validacao_nao_repete_o_que_foi_digitado(admin):
+    cases = [
+        ("/api/auth/login", {"password": "SEGREDO"}),
+        ("/api/auth/login", {"email": ["SEGREDO"], "password": "SEGREDO"}),
+        ("/api/auth/users", {"email": "a@b.co", "name": "A", "password": "SEGREDO"}),
+    ]
+    for path, body in cases:
+        response = admin.post(path, json=body)
+        assert response.status_code == 422 and "SEGREDO" not in response.text
+        assert response.json()["detail"].startswith("Dados inválidos: ")
+    broken = admin.post(
+        "/api/auth/login", content='{"password":"SEGREDO"', headers={"Content-Type": "application/json"}
+    )
+    assert broken.status_code == 422 and "SEGREDO" not in broken.text
 
 
 def test_viewer_nao_administra(viewer):

@@ -6,6 +6,7 @@ from ..security import (
     COOKIE_NAME,
     create_token,
     current_user,
+    end_session,
     hash_password,
     login_by_email,
     login_by_ip,
@@ -42,7 +43,8 @@ def login(body: LoginRequest, request: Request, response: Response):
 
 
 @router.post("/logout")
-def logout(response: Response):
+def logout(request: Request, response: Response):
+    end_session(request)
     response.delete_cookie(COOKIE_NAME, path="/api")
     return {"message": "Sessão encerrada"}
 

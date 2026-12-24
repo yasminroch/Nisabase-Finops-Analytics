@@ -1,4 +1,5 @@
 """Autenticação, autorização, limites de uso e proteções HTTP."""
+import secrets
 import threading
 import time
 from collections import defaultdict, deque
@@ -40,32 +41,40 @@ def create_token(email: str) -> str:
     claims = {
         "sub": email,
         "iss": ISSUER,
+        "jti": secrets.token_urlsafe(24),
         "iat": now,
         "exp": now + timedelta(minutes=settings.session_minutes),
     }
     return jwt.encode(claims, settings.jwt_secret, algorithm=ALGORITHM)
 
 
-def current_user(request: Request) -> dict:
-    """Valida a sessão e relê o usuário no banco: remover alguém corta o acesso na hora."""
-    unauthorized = HTTPException(status_code=401, detail="Sessão inválida ou expirada")
-    token = request.cookies.get(COOKIE_NAME)
-    if not token:
-        raise unauthorized
+def _read_token(request: Request) -> dict | None:
+    """Conteúdo do token da requisição, se a assinatura e a validade conferirem."""
     try:
-        claims = jwt.decode(
-            token,
+        return jwt.decode(
+            request.cookies.get(COOKIE_NAME, ""),
             get_settings().jwt_secret,
             algorithms=[ALGORITHM],
             issuer=ISSUER,
-            options={"require": ["sub", "iss", "exp"]},
+            options={"require": ["sub", "iss", "exp", "jti"]},
         )
     except jwt.PyJWTError:
-        raise unauthorized from None
-    user = database.get_user(claims["sub"])
+        return None
+
+
+def current_user(request: Request) -> dict:
+    """Valida a sessão e consulta o banco: sair ou ser removido corta o acesso na hora."""
+    claims = _read_token(request)
+    user = database.get_session_user(claims["sub"], claims["jti"]) if claims else None
     if not user:
-        raise unauthorized
-    return {"email": user["email"], "name": user["name"], "role": user["role"]}
+        raise HTTPException(status_code=401, detail="Sessão inválida ou expirada")
+    return dict(user)
+
+
+def end_session(request: Request) -> None:
+    """Cancela a sessão no servidor, para que uma cópia do token deixe de valer."""
+    if claims := _read_token(request):
+        database.revoke_session(claims["jti"], claims["exp"])
 
 
 def require_admin(user: dict = Depends(current_user)) -> dict:
