@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     # Limites
     query_timeout_seconds: float = 10
     query_max_rows: int = 1000
+    query_max_result_bytes: int = 5 * 1024 * 1024
+    # Quanto a memória pode crescer após a carga (~135 MB). Cabe nos 512 MB da instância:
+    # a consulta falha antes de o servidor ser derrubado.
+    memory_growth_mb: int = 280
+    worker_threads: int = 10
     max_body_bytes: int = 5 * 1024 * 1024
 
     @field_validator("admin_email")

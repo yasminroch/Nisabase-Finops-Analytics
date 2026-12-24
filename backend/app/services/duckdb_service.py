@@ -1,13 +1,15 @@
 """DuckDB em memória, isolado do sistema de arquivos, da rede e do ambiente.
 
-Há duas barreiras independentes para SQL de usuários e da IA:
+Barreiras para SQL de usuários e da IA:
 1. o motor é travado depois da carga (sem acesso externo nem mudança de configuração);
-2. a consulta é analisada, e só passa um único SELECT sobre tabelas conhecidas.
+2. a consulta é analisada, e só passa um único SELECT sobre tabelas conhecidas;
+3. tempo, memória, tamanho do resultado e consultas simultâneas são limitados.
 """
 import json
 import math
 import os
 import threading
+from contextlib import contextmanager
 from decimal import Decimal
 
 import duckdb
@@ -18,13 +20,30 @@ CORE_TABLES = ("contract_costs", "dim_users", "user_activity")
 UPLOAD_PREFIX = "up_"
 MAX_UPLOADED_TABLES = 10
 
-_BLOCKED_FUNCTIONS = {"current_setting", "getenv", "getvariable", "current_query"}
+_BLOCKED_FUNCTIONS = {
+    # revelam configuração ou escrevem no log
+    "current_setting", "getenv", "getvariable", "current_query", "version", "write_log",
+    # geram valores enormes a partir de uma consulta curta
+    "repeat", "lpad", "rpad", "range", "generate_series", "list_resize", "array_resize",
+}
+_MAX_CONCURRENT_QUERIES = 2
 _BLOCKED_NODES = {"TABLE_FUNCTION", "SHOW_REF"}
 _RESERVED_PREFIXES = ("duckdb_", "pg_", "sqlite_", "pragma_", "information_schema")
 
 
 class QueryRejected(ValueError):
     """Consulta recusada ou inválida; a mensagem pode ser mostrada ao usuário."""
+
+
+def _limit_memory_growth(megabytes: int) -> None:
+    """O memory_limit do DuckDB não cobre textos e listas; este limite do sistema cobre."""
+    try:
+        import resource
+    except ImportError:  # Windows, só em desenvolvimento
+        return
+    with open("/proc/self/status") as status:
+        current_kb = next(int(line.split()[1]) for line in status if line.startswith("VmData"))
+    resource.setrlimit(resource.RLIMIT_DATA, (current_kb * 1024 + megabytes * 1024 * 1024,) * 2)
 
 
 def _clean(value):
@@ -51,6 +70,7 @@ class DuckDBService:
     def __init__(self, data_path: str):
         self._conn = duckdb.connect(":memory:")
         self._write_lock = threading.Lock()
+        self._slots = threading.BoundedSemaphore(_MAX_CONCURRENT_QUERIES)
         self._load(data_path)
         self._lock_down()
 
@@ -100,6 +120,15 @@ class DuckDBService:
         )
         return [row[0] for row in rows.fetchall()]
 
+    @contextmanager
+    def _slot(self):
+        if not self._slots.acquire(timeout=get_settings().query_timeout_seconds):
+            raise QueryRejected("Servidor ocupado. Tente novamente em instantes.")
+        try:
+            yield
+        finally:
+            self._slots.release()
+
     def validate(self, sql: str) -> None:
         cur = self._conn.cursor()
         try:
@@ -138,21 +167,38 @@ class DuckDBService:
 
     def query(self, sql: str) -> tuple[list[str], list[list], bool]:
         """Executa SQL não confiável: valida, limita o tempo e a quantidade de linhas."""
+        with self._slot():
+            try:
+                self.validate(sql)
+                return self._run(sql)
+            except RecursionError:
+                raise QueryRejected("Consulta aninhada demais.") from None
+            except MemoryError:
+                raise QueryRejected("A consulta excedeu o limite de memória.") from None
+
+    def _run(self, sql: str) -> tuple[list[str], list[list], bool]:
         settings = get_settings()
-        self.validate(sql)
         cur = self._conn.cursor()
         timer = threading.Timer(settings.query_timeout_seconds, cur.interrupt)
         timer.start()
         try:
             cur.execute(sql)
             columns = [item[0] for item in cur.description]
-            rows = cur.fetchmany(settings.query_max_rows + 1)
+            rows, size = [], 0
+            while len(rows) <= settings.query_max_rows and (batch := cur.fetchmany(50)):
+                rows += batch
+                size += sum(len(str(cell)) for row in batch for cell in row)
+                if size > settings.query_max_result_bytes:
+                    raise QueryRejected("O resultado é grande demais. Refine a consulta.")
         except duckdb.InterruptException:
             raise QueryRejected("A consulta excedeu o tempo limite.") from None
+        except duckdb.OutOfMemoryException:
+            raise QueryRejected("A consulta excedeu o limite de memória.") from None
         except duckdb.Error as exc:
             raise QueryRejected(f"Erro na consulta: {exc}") from None
         finally:
             timer.cancel()
+            cur.close()
         truncated = len(rows) > settings.query_max_rows
         rows = rows[: settings.query_max_rows]
         return columns, [[_clean(cell) for cell in row] for row in rows], truncated
@@ -214,4 +260,5 @@ def get_db_service() -> DuckDBService:
     with _service_lock:
         if _service is None:
             _service = DuckDBService(get_settings().data_path)
+            _limit_memory_growth(get_settings().memory_growth_mb)
         return _service

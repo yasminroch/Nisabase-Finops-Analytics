@@ -8,10 +8,11 @@ RUN npm run build
 
 # 2) API que também serve o frontend, na mesma origem
 FROM python:3.13-slim
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 MALLOC_ARENA_MAX=2 OPENBLAS_NUM_THREADS=1
 WORKDIR /app
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# O pip sai da imagem: não é usado em execução e traz bibliotecas próprias.
+RUN pip install --no-cache-dir -r requirements.txt && pip uninstall -y pip
 COPY backend/app ./app
 COPY backend/data ./data
 COPY --from=frontend /src/dist ./static

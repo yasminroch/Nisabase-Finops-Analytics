@@ -70,7 +70,7 @@ Sem as obrigatórias, a aplicação não inicia.
 | Acesso de quem saiu | O usuário é conferido no banco a cada requisição |
 | Senhas | Argon2 no banco; limite de tentativas por conta e por IP |
 | Cadastro indevido | Só administradores criam usuários |
-| SQL malicioso, do usuário ou da IA | Aceita um único `SELECT` sobre tabelas conhecidas; o DuckDB roda sem acesso a arquivos ou rede, com limite de tempo e de linhas |
+| SQL malicioso, do usuário ou da IA | Aceita um único `SELECT` sobre tabelas conhecidas; o DuckDB roda sem acesso a arquivos ou rede, com limites de tempo, memória, linhas e consultas simultâneas |
 | Ataques via navegador | CSP, HSTS, bloqueio de iframe e proteção contra CSRF |
 | Upload | Só administradores, até 5 MB; nunca substitui as tabelas originais |
 | Vazamento pelo git | `.gitignore` bloqueia `.env` e qualquer planilha além da base fictícia |

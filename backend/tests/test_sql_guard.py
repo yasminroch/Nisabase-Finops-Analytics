@@ -99,6 +99,34 @@ def test_tempo_limite(db):
     assert time.monotonic() - started < 10
 
 
+# Dobra o texto a cada nível, sem usar nenhuma função bloqueada.
+DOBRA = "SELECT 'xxxxxxxxxx' AS s"
+for _ in range(30):
+    DOBRA = f"SELECT s || s AS s FROM ({DOBRA})"
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT repeat('x', 1000000000)",
+    "SELECT lpad('x', 2000000000, 'y')",
+    "SELECT range(300000000)",
+    "SELECT unnest(generate_series(1, 300000000))",
+    "SELECT format('{:>1000000000}', 'x')",
+    "SELECT printf('%1000000000d', 1)",
+    "SELECT length(s) FROM (" + DOBRA + ")",
+    "SELECT list(a.date_parsed) FROM user_activity a, user_activity b",
+    "SELECT string_agg(a.date_parsed::VARCHAR) FROM user_activity a, user_activity b",
+    "WITH RECURSIVE t AS (SELECT 'xxxxxxxx' AS s UNION ALL SELECT s || s FROM t) "
+    "SELECT max(length(s)) FROM t",
+    "SELECT string_agg(department) OVER () FROM dim_users, contract_costs",
+    "SELECT * FROM " + "(SELECT * FROM " * 400 + "dim_users" + ")" * 400,
+])
+def test_abuso_de_recursos_nao_derruba_o_servidor(db, sql):
+    with pytest.raises(QueryRejected):
+        db.query(sql)
+    # O banco continua saudável depois do ataque.
+    assert db.query("SELECT COUNT(*) FROM dim_users")[1] == [[420]]
+
+
 def test_limite_de_linhas(db):
     _, rows, truncated = db.query("SELECT * FROM user_activity")
     assert len(rows) == 1000 and truncated

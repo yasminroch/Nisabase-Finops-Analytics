@@ -1,6 +1,7 @@
 import os
 from contextlib import asynccontextmanager
 
+from anyio import to_thread
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
@@ -15,6 +16,8 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Cada thread reserva memória, que conta no limite do processo.
+    to_thread.current_default_thread_limiter().total_tokens = settings.worker_threads
     database.init_db()
     database.upsert_admin(settings.admin_email, hash_password(settings.admin_password))
     get_db_service()
@@ -36,7 +39,7 @@ for module in (auth, queries, ai, dashboard, data_upload):
 
 
 @app.get("/health")
-def health():
+async def health():
     return {"status": "healthy"}
 
 

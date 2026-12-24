@@ -87,7 +87,7 @@ def test_cookie_protegido_e_sem_token_no_corpo(anon):
 
 
 def test_token_forjado(anon):
-    for secret, alg in (("change-this-to-a-random-string" + "x" * 9, "HS256"), (None, "none")):
+    for secret, alg in (("outro-segredo-" + "x" * 30, "HS256"), (None, "none")):
         token = jwt.encode(
             {"sub": ADMIN["email"], "iss": security.ISSUER, "exp": 9999999999}, secret, algorithm=alg
         )
