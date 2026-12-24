@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+pyjwt
+argon2-cffi
+python-multipart
+duckdb
+pandas
+httpx
+pydantic
+pydantic-settings
+psycopg2-binary

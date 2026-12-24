@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    # Sem "ports": o banco só é acessível pela rede interna do Compose.
+    environment:
+      POSTGRES_DB: finops
+      POSTGRES_USER: finops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no arquivo .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finops"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    environment:
+      PORT: "8000"
+      DATABASE_URL: postgresql://finops:${POSTGRES_PASSWORD}@postgres:5432/finops
+      JWT_SECRET: ${JWT_SECRET:?defina no arquivo .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?defina no arquivo .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?defina no arquivo .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      COOKIE_SECURE: "false" # somente local, sem HTTPS
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      retries: 20
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

@@ -1,0 +1,30 @@
+# Blueprint do Render. Nenhum segredo fica aqui: ou o Render gera, ou pergunta na criação.
+services:
+  - type: web
+    name: finops-analytics
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: finops-analytics-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+
+databases:
+  - name: finops-analytics-db
+    plan: free
+    region: oregon
+    ipAllowList: [] # sem acesso externo, só pela rede interna do Render
