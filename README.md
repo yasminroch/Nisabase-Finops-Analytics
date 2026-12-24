@@ -1,6 +1,6 @@
 # Nisabase
 
-**Nisabase** é uma alternativa interna ao Metabase, com temas claro e escuro. Reúne painel executivo de custos e licenças, editor SQL e um chat com IA que consulta os dados em linguagem natural.
+**Nisabase** é uma alternativa interna ao Metabase, reúne painel executivo de custos e licenças, editor SQL e um chat com IA que consulta os dados em linguagem natural.
 
 > **Todos os dados deste repositório são fictícios.** Eles saem de [`scripts/generate_data.py`](scripts/generate_data.py), que não lê nenhuma base real. Pessoas, departamentos, centros de custo e valores não correspondem a nenhuma empresa.
 
