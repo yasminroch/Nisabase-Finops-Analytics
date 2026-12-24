@@ -26,7 +26,7 @@ async def lifespan(app: FastAPI):
 
 # Documentação interativa desligada: ela descreveria toda a API a quem não fez login.
 app = FastAPI(
-    title="Plataforma BI",
+    title="Nisabase",
     lifespan=lifespan,
     docs_url=None,
     redoc_url=None,

@@ -29,7 +29,7 @@ export default function Login({ onLogin }) {
       </header>
       <form className="login-card" onSubmit={handleSubmit}>
         <h1>Entrar</h1>
-        <p>Custos, licenças e uso de BI em um só lugar, sem depender do Metabase.</p>
+        <p>Custos, licenças e uso de BI em um só lugar.</p>
         <label htmlFor="email">E-mail</label>
         <input
           id="email"
