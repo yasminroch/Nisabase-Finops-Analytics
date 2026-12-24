@@ -1,4 +1,8 @@
-# Nisabase
+<p align="center">
+  <img src="frontend/public/favicon.svg" alt="Símbolo da Nisabase: a deusa suméria Nisaba, de perfil, com uma tabuleta" width="140">
+</p>
+
+<h1 align="center">Nisabase</h1>
 
 **Nisabase** é uma alternativa interna ao Metabase, reúne painel executivo de custos e licenças, editor SQL e um chat com IA que consulta os dados em linguagem natural.
 
