@@ -155,6 +155,12 @@ class SecurityMiddleware:
                 extra = dict(SECURITY_HEADERS)
                 if is_api:
                     extra["cache-control"] = "no-store"
+                elif scope["path"].startswith("/assets/") and message["status"] == 200:
+                    # O nome desses arquivos muda a cada versão, então nunca ficam velhos.
+                    extra["cache-control"] = "public, max-age=31536000, immutable"
+                else:
+                    # O navegador confere se há versão nova antes de usar a página salva.
+                    extra["cache-control"] = "no-cache"
                 message["headers"] = list(message.get("headers", [])) + [
                     (k.encode(), v.encode()) for k, v in extra.items()
                 ]

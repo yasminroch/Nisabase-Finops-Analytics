@@ -177,6 +177,13 @@ def test_corpo_grande_sem_content_length(anon):
     assert anon.post("/api/auth/login", content=chunks).status_code == 413
 
 
+def test_cache(anon):
+    assert anon.get("/api/auth/me").headers["cache-control"] == "no-store"
+    # Páginas e erros não podem ficar presos no navegador.
+    for path in ("/health", "/assets/inexistente.js"):
+        assert anon.get(path).headers["cache-control"] == "no-cache"
+
+
 def test_cabecalhos(anon):
     for response in (anon.get("/health"), anon.get("/api/auth/me")):
         assert all(response.headers.get(k) == v for k, v in SECURITY_HEADERS.items())
