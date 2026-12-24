@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import Brand from '../components/Brand.jsx'
+import ThemeToggle from '../components/ThemeToggle.jsx'
 import { login } from '../api.js'
 
 export default function Login({ onLogin }) {
@@ -15,48 +17,42 @@ export default function Login({ onLogin }) {
       onLogin(await login(email, password))
     } catch (err) {
       setError(err.message)
-    } finally {
       setLoading(false)
     }
   }
 
   return (
     <div className="login-page">
+      <header className="login-bar">
+        <Brand />
+        <ThemeToggle />
+      </header>
       <form className="login-card" onSubmit={handleSubmit}>
-        <h1>⚡ FinOps Analytics</h1>
-        <p>Faça login para acessar a plataforma</p>
-
-        <div className="form-group">
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="voce@empresa.com"
-              autoComplete="username"
-            required
-          />
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="password">Senha</label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••••••"
-              autoComplete="current-password"
-            required
-          />
-        </div>
-
-        <button className="login-btn" type="submit" disabled={loading}>
-          {loading ? 'Entrando...' : 'Entrar'}
+        <h1>Entrar</h1>
+        <p>Custos, licenças e uso de BI em um só lugar, sem depender do Metabase.</p>
+        <label htmlFor="email">E-mail</label>
+        <input
+          id="email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="username"
+          autoFocus
+          required
+        />
+        <label htmlFor="password">Senha</label>
+        <input
+          id="password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+          required
+        />
+        {error && <p className="error-msg" role="alert">{error}</p>}
+        <button className="btn btn-primary" type="submit" disabled={loading}>
+          {loading ? 'Entrando' : 'Entrar'}
         </button>
-
-        {error && <p className="error-msg">{error}</p>}
       </form>
     </div>
   )

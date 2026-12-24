@@ -4,12 +4,20 @@ import Dashboard from './pages/Dashboard.jsx'
 import Chat from './pages/Chat.jsx'
 import SQLEditor from './pages/SQLEditor.jsx'
 import DataUpload from './pages/DataUpload.jsx'
+import Brand from './components/Brand.jsx'
+import ThemeToggle from './components/ThemeToggle.jsx'
 import { fetchCurrentUser, logout, setUnauthorizedHandler } from './api.js'
+
+const SECTIONS = [
+  ['Análise', [['dashboard', 'Visão executiva'], ['chat', 'Assistente de dados'], ['sql', 'Editor SQL']]],
+  ['Dados', [['data', 'Fontes de dados']]],
+]
 
 function App() {
   const [page, setPage] = useState('dashboard')
   const [user, setUser] = useState(null)
   const [checking, setChecking] = useState(true)
+  const [logoutError, setLogoutError] = useState('')
 
   useEffect(() => {
     setUnauthorizedHandler(() => setUser(null))
@@ -19,57 +27,51 @@ function App() {
       .finally(() => setChecking(false))
   }, [])
 
-  if (checking) return <div className="loading">Carregando...</div>
+  if (checking) return <div className="loading">Carregando</div>
   if (!user) return <Login onLogin={setUser} />
 
   const handleLogout = async () => {
+    setLogoutError('')
     try {
       await logout()
       setUser(null)
     } catch (err) {
-      window.alert(`Não foi possível sair: ${err.message}`)
+      setLogoutError(`Não foi possível sair: ${err.message}`)
     }
   }
 
   return (
     <div className="app-layout">
       <aside className="sidebar">
-        <div className="sidebar-brand">
-          <svg viewBox="0 0 32 32" fill="none">
-            <rect width="32" height="32" rx="6" fill="#1a5fb4"/>
-            <path d="M10 6h12l-4 10h6L12 26l2-10H8l2-10z" fill="#fff"/>
-          </svg>
-          <span>FinOps Analytics</span>
-        </div>
-        <nav className="sidebar-nav">
-          <button
-            className={page === 'dashboard' ? 'active' : ''}
-            onClick={() => setPage('dashboard')}
-          >
-            📊 Dashboard FinOps
-          </button>
-          <button
-            className={page === 'chat' ? 'active' : ''}
-            onClick={() => setPage('chat')}
-          >
-            🤖 Chat IA
-          </button>
-          <button
-            className={page === 'sql' ? 'active' : ''}
-            onClick={() => setPage('sql')}
-          >
-            💻 Editor SQL
-          </button>
-          <button
-            className={page === 'data' ? 'active' : ''}
-            onClick={() => setPage('data')}
-          >
-            📁 Dados & Upload
-          </button>
-          <button onClick={handleLogout} style={{marginTop: 'auto'}}>
-            🚪 Sair ({user.name})
-          </button>
+        <Brand />
+        <nav className="sidebar-nav" aria-label="Principal">
+          {SECTIONS.map(([section, items]) => (
+            <div key={section} className="nav-section">
+              <span className="nav-title">{section}</span>
+              {items.map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-current={page === key ? 'page' : undefined}
+                  onClick={() => setPage(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ))}
         </nav>
+        <div className="sidebar-footer">
+          <ThemeToggle />
+          <div className="account">
+            <div>
+              <span className="account-name">{user.name}</span>
+              <span className="account-email" title={user.email}>{user.email}</span>
+            </div>
+            <button type="button" className="link" onClick={handleLogout}>Sair</button>
+          </div>
+          {logoutError && <p className="error-msg" role="alert">{logoutError}</p>}
+        </div>
       </aside>
 
       <main className="main-content">

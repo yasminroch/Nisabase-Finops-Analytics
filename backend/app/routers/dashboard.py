@@ -29,7 +29,7 @@ def get_metrics():
         "total_users": users["total"],
         "active_users": users["active"],
         "idle_users": users["total"] - users["active"],
-        "total_cost_current_month": f"R$ {current_cost:,.2f}",
+        "current_cost": current_cost,
         "licenses_contracted": LICENSES_CONTRACTED,
     }
 

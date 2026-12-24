@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import DataTable from '../components/DataTable.jsx'
 import { executeQuery } from '../api.js'
 
 const EXAMPLE_QUERIES = [
@@ -50,85 +51,45 @@ export default function SQLEditor() {
   }
 
   return (
-    <div>
-      <div className="page-header">
-        <h1>💻 Editor SQL</h1>
-        <p>Execute queries diretamente no DuckDB (Ctrl+Enter para executar)</p>
-      </div>
+    <>
+      <header className="page-header">
+        <h1>Editor SQL</h1>
+        <p>Consultas somente leitura sobre as tabelas disponíveis. Ctrl+Enter executa.</p>
+      </header>
 
-      {/* Example queries */}
-      <div style={{marginBottom: '1rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap'}}>
-        {EXAMPLE_QUERIES.map((q, i) => (
-          <button
-            key={i}
-            className="btn btn-secondary"
-            onClick={() => setSql(q.sql)}
-            style={{fontSize: '11px'}}
-          >
-            {q.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="sql-editor">
+      <section className="panel editor">
+        <div className="editor-examples">
+          <span>Exemplos</span>
+          {EXAMPLE_QUERIES.map((q) => (
+            <button key={q.label} type="button" className="link" onClick={() => setSql(q.sql)}>{q.label}</button>
+          ))}
+        </div>
         <textarea
+          aria-label="Consulta SQL"
           value={sql}
           onChange={(e) => setSql(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="SELECT * FROM contract_costs LIMIT 10"
           spellCheck={false}
         />
-        <div className="actions">
-          <button className="btn btn-primary" onClick={handleExecute} disabled={loading}>
-            {loading ? 'Executando...' : '▶ Executar'}
+        <div className="editor-actions">
+          <button type="button" className="btn btn-primary" onClick={handleExecute} disabled={loading || !sql.trim()}>
+            {loading ? 'Executando' : 'Executar'}
           </button>
-          <button className="btn btn-secondary" onClick={() => { setSql(''); setResult(null); setError(''); }}>
+          <button type="button" className="btn" onClick={() => { setSql(''); setResult(null); setError('') }}>
             Limpar
           </button>
+          {result && (
+            <span className="editor-count">
+              {result.row_count.toLocaleString('pt-BR')} {result.row_count === 1 ? 'linha' : 'linhas'}
+              {result.truncated && ', limite atingido: há mais resultados'}
+            </span>
+          )}
         </div>
-      </div>
+      </section>
 
-      {error && (
-        <div style={{
-          marginTop: '1rem',
-          padding: '0.75rem 1rem',
-          background: 'var(--danger-bg)',
-          border: '1px solid var(--danger)',
-          borderRadius: 'var(--radius)',
-          color: 'var(--danger)',
-          fontSize: '13px',
-        }}>
-          {error}
-        </div>
-      )}
-
-      {result && (
-        <div>
-          <p style={{marginTop: '1rem', fontSize: '12px', color: 'var(--muted)'}}>
-            {result.row_count} resultado(s) retornado(s){result.truncated && ' — limite atingido, há mais linhas'}
-          </p>
-          <div className="results-table-wrap">
-            <table className="results-table">
-              <thead>
-                <tr>
-                  {result.columns.map((col, i) => (
-                    <th key={i}>{col}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {result.rows.map((row, i) => (
-                  <tr key={i}>
-                    {row.map((cell, j) => (
-                      <td key={j}>{cell != null ? String(cell) : '—'}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
+      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {result && <div className="results"><DataTable columns={result.columns} rows={result.rows} /></div>}
+    </>
   )
 }

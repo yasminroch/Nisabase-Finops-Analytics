@@ -1,201 +1,123 @@
 import React, { useState, useRef, useEffect } from 'react'
+import DataTable from '../components/DataTable.jsx'
 import { chatWithAI, fetchChatHistory, clearChatHistory } from '../api.js'
+
+const SUGGESTIONS = [
+  'Quais os 3 departamentos com mais usuários ativos?',
+  'Como evoluiu o custo nos últimos 6 meses?',
+  'Quantos usuários estão inativos?',
+]
+const MAX_ROWS = 15
 
 export default function Chat() {
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [historyLoaded, setHistoryLoaded] = useState(false)
-  const messagesEndRef = useRef(null)
+  const [error, setError] = useState('')
+  const listRef = useRef(null)
 
-  // Load history on mount
   useEffect(() => {
-    async function loadHistory() {
-      try {
-        const res = await fetchChatHistory()
-        if (res.messages && res.messages.length > 0) {
-          setMessages(res.messages.map(m => ({
-            role: m.role,
-            content: m.content,
-            sql: m.sql,
-          })))
-        } else {
-          setMessages([{
-            role: 'assistant',
-            content: 'Olá! 👋 Sou o assistente de dados, com IA do Gemini.\n\nPode me perguntar qualquer coisa:\n• Sobre os dados (custos, usuários, licenças)\n• Explicações sobre conceitos\n• Ou só bater um papo!\n\nO que posso te ajudar?',
-          }])
-        }
-      } catch {
-        setMessages([{
-          role: 'assistant',
-          content: 'Olá! 👋 Sou o assistente de dados. O que posso te ajudar?',
-        }])
-      }
-      setHistoryLoaded(true)
-    }
-    loadHistory()
+    fetchChatHistory()
+      .then((res) => setMessages(res.messages))
+      .catch((err) => setError(`Não foi possível carregar o histórico: ${err.message}`))
+      .finally(() => setHistoryLoaded(true))
   }, [])
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
+  }, [messages, loading])
 
-  const handleSend = async () => {
-    if (!input.trim() || loading) return
-
-    const question = input.trim()
+  const send = async (text) => {
+    const question = text.trim()
+    if (!question || loading) return
     setInput('')
-    setMessages(prev => [...prev, { role: 'user', content: question }])
+    setError('')
+    setMessages((prev) => [...prev, { role: 'user', content: question }])
     setLoading(true)
-
     try {
-      const response = await chatWithAI(question)
-      setMessages(prev => [...prev, {
-        role: 'assistant',
-        content: response.answer,
-        sql: response.sql,
-        data: response.data,
-      }])
+      const { answer, sql, data } = await chatWithAI(question)
+      setMessages((prev) => [...prev, { role: 'assistant', content: answer, sql, data }])
     } catch (err) {
-      setMessages(prev => [...prev, {
-        role: 'assistant',
-        content: `Erro ao processar: ${err.message}`,
-      }])
+      setError(`A pergunta não foi respondida: ${err.message}`)
     } finally {
       setLoading(false)
     }
   }
 
   const handleClear = async () => {
+    setError('')
     try {
       await clearChatHistory()
+      setMessages([])
     } catch (err) {
-      window.alert(`Não foi possível limpar: ${err.message}`)
-      return
-    }
-    setMessages([{
-      role: 'assistant',
-      content: 'Histórico limpo! 🧹 Em que posso te ajudar?',
-    }])
-  }
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      handleSend()
+      setError(`Não foi possível limpar o histórico: ${err.message}`)
     }
   }
 
-  if (!historyLoaded) return <div className="loading">Carregando histórico...</div>
+  if (!historyLoaded) return <div className="loading">Carregando histórico</div>
 
   return (
-    <div className="chat-container">
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+    <div className="chat">
+      <header className="page-header page-header-row">
         <div>
-          <h1>🤖 Assistente de Dados</h1>
-          <p>Perguntas e resultados são enviados ao Gemini (Google) — não informe dados pessoais</p>
+          <h1>Assistente de dados</h1>
+          <p>Pergunte em português. As perguntas e uma amostra dos resultados são enviadas ao Google Gemini; não informe dados pessoais.</p>
         </div>
-        <button className="btn btn-secondary" onClick={handleClear} style={{ fontSize: '11px' }}>
-          🗑️ Limpar histórico
-        </button>
-      </div>
+        {messages.length > 0 && (
+          <button type="button" className="btn" onClick={handleClear} disabled={loading}>Limpar histórico</button>
+        )}
+      </header>
 
-      <div className="chat-messages">
-        {messages.map((msg, i) => (
-          <div key={i} className={`chat-message ${msg.role}`}>
-            <MessageContent message={msg} />
-          </div>
-        ))}
-        {loading && (
-          <div className="chat-message assistant">
-            <em>⏳ Consultando o Gemini...</em>
+      <div className="chat-messages" ref={listRef} aria-live="polite">
+        {messages.length === 0 && (
+          <div className="chat-empty">
+            <h2>Comece por uma pergunta</h2>
+            {SUGGESTIONS.map((s) => (
+              <button key={s} type="button" className="suggestion" onClick={() => send(s)}>{s}</button>
+            ))}
           </div>
         )}
-        <div ref={messagesEndRef} />
+        {messages.map((m, i) => <Message key={i} message={m} />)}
+        {loading && <p className="chat-status">Consultando os dados. Pode levar até 30 segundos.</p>}
       </div>
 
-      <div className="chat-input-row">
+      {error && <p className="error-msg" role="alert">{error}</p>}
+      <form className="chat-input-row" onSubmit={(e) => { e.preventDefault(); send(input) }}>
         <input
           type="text"
+          aria-label="Pergunta"
           value={input}
+          maxLength={2000}
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Digite sua pergunta..."
+          placeholder="Escreva sua pergunta"
           disabled={loading}
         />
-        <button onClick={handleSend} disabled={loading || !input.trim()}>
-          Enviar
-        </button>
-      </div>
+        <button type="submit" className="btn btn-primary" disabled={loading || !input.trim()}>Enviar</button>
+      </form>
     </div>
   )
 }
 
-function MessageContent({ message }) {
-  const { content, sql, data } = message
-  const [showSql, setShowSql] = useState(false)
-
+function Message({ message: { role, content, sql, data } }) {
   return (
-    <div>
-      <div style={{ whiteSpace: 'pre-wrap' }}>{content}</div>
-
+    <article className={`chat-message ${role}`}>
+      <span className="chat-author">{role === 'user' ? 'Você' : 'Assistente'}</span>
+      <p>{content}</p>
+      {data?.rows?.length > 0 && (
+        <>
+          <DataTable columns={data.columns} rows={data.rows.slice(0, MAX_ROWS)} />
+          {data.rows.length > MAX_ROWS && (
+            <p className="table-note">Exibindo {MAX_ROWS} de {data.rows.length} linhas</p>
+          )}
+        </>
+      )}
       {sql && (
-        <div style={{ marginTop: '0.5rem' }}>
-          <button
-            onClick={() => setShowSql(!showSql)}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--accent)',
-              fontSize: '11px',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-            }}
-          >
-            {showSql ? '🔽 Ocultar SQL' : '▶ Ver SQL gerado'}
-          </button>
-          {showSql && (
-            <pre style={{
-              marginTop: '0.4rem',
-              background: 'rgba(0,0,0,0.05)',
-              padding: '0.5rem',
-              borderRadius: '4px',
-              fontSize: '11px',
-              overflow: 'auto',
-            }}>
-              {sql}
-            </pre>
-          )}
-        </div>
+        <details>
+          <summary>Consulta SQL utilizada</summary>
+          <pre>{sql}</pre>
+        </details>
       )}
-
-      {data && data.columns && data.rows && data.rows.length > 0 && (
-        <div className="results-table-wrap" style={{ marginTop: '0.75rem' }}>
-          <table className="results-table">
-            <thead>
-              <tr>
-                {data.columns.map((col, i) => (
-                  <th key={i}>{col}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.slice(0, 15).map((row, i) => (
-                <tr key={i}>
-                  {row.map((cell, j) => (
-                    <td key={j}>{cell != null ? String(cell) : '—'}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {data.rows.length > 15 && (
-            <p style={{ padding: '0.5rem 0.75rem', fontSize: '11px', color: 'var(--muted)' }}>
-              Mostrando 15 de {data.rows.length} linhas
-            </p>
-          )}
-        </div>
-      )}
-    </div>
+    </article>
   )
 }

@@ -142,6 +142,18 @@ def test_modelo_reserva_do_gemini(monkeypatch):
     assert llm_service._generate("oi") == "gemini-3.5-flash-lite"
 
 
+@pytest.mark.parametrize("question,column", [
+    ("Quais os 3 departamentos com mais usuários ativos?", "department"),
+    ("Usuários por centro de custo", "cost_center"),
+    ("Como evoluiu o custo?", "custo_reais"),
+    ("Quantos usuários estão inativos?", "usuarios_inativos"),
+    ("Quantos usuários ativos?", "usuarios_ativos"),
+])
+def test_respostas_sem_ia(admin, question, column):
+    body = admin.post("/api/ai/chat", json={"question": question}).json()
+    assert column in body["data"]["columns"]
+
+
 def test_paineis_e_consultas(admin):
     for _, path in PROTECTED:
         if path.startswith("/api/dashboard"):
