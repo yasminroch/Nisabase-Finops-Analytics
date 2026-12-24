@@ -134,6 +134,14 @@ def test_sql_da_ia_passa_pela_mesma_validacao(admin, monkeypatch):
     assert body["data"] is None and "JWT_SECRET" not in str(body)
 
 
+def test_modelo_reserva_do_gemini(monkeypatch):
+    monkeypatch.setattr(llm_service.get_settings(), "gemini_api_key", "chave-de-teste")
+    monkeypatch.setattr(
+        llm_service, "_call_model", lambda model, _: "" if model == "gemini-3.8-flash" else model
+    )
+    assert llm_service._generate("oi") == "gemini-3.5-flash-lite"
+
+
 def test_paineis_e_consultas(admin):
     for _, path in PROTECTED:
         if path.startswith("/api/dashboard"):

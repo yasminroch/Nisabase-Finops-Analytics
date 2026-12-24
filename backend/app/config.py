@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     # Opcionais
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"
+    # Usado quando o principal está sobrecarregado ou demora demais.
+    gemini_fallback_model: str = "gemini-3.5-flash-lite"
+    gemini_timeout_seconds: float = 15
     session_minutes: int = 120
     cookie_secure: bool = True
     data_path: str = "/app/data"

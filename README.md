@@ -56,6 +56,7 @@ Limites do plano gratuito usado no `render.yaml`:
 | `ADMIN_PASSWORD` | sim | Mínimo de 12 caracteres; trocar aqui e reiniciar troca a senha |
 | `GEMINI_API_KEY` | não | Sem ela, o chat responde só perguntas pré-definidas |
 | `GEMINI_MODEL` | não | Padrão: `gemini-3.8-flash` |
+| `GEMINI_FALLBACK_MODEL` | não | Usado se o principal falhar ou demorar; padrão: `gemini-3.5-flash-lite` |
 | `SESSION_MINUTES` | não | Duração da sessão; padrão: 120 |
 
 Sem as obrigatórias, a aplicação não inicia.

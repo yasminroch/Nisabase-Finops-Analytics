@@ -78,21 +78,29 @@ def _generate(prompt: str) -> str:
     settings = get_settings()
     if not settings.gemini_api_key:
         return ""
+    for model in dict.fromkeys((settings.gemini_model, settings.gemini_fallback_model)):
+        if model and (text := _call_model(model, prompt)):
+            return text
+    return ""
+
+
+def _call_model(model: str, prompt: str) -> str:
+    settings = get_settings()
     try:
         response = httpx.post(
-            API_URL.format(model=settings.gemini_model),
+            API_URL.format(model=model),
             # No cabeçalho, e não na URL, para a chave não aparecer em logs.
             headers={"x-goog-api-key": settings.gemini_api_key},
             json={"contents": [{"parts": [{"text": prompt}]}]},
-            timeout=45,
+            timeout=settings.gemini_timeout_seconds,
         )
         response.raise_for_status()
         parts = response.json()["candidates"][0]["content"]["parts"]
         return "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
     except httpx.HTTPStatusError as exc:
-        log.warning("Gemini respondeu HTTP %s", exc.response.status_code)
+        log.warning("Gemini (%s) respondeu HTTP %s", model, exc.response.status_code)
     except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
-        log.warning("Falha ao chamar o Gemini: %s", type(exc).__name__)
+        log.warning("Falha ao chamar o Gemini (%s): %s", model, type(exc).__name__)
     return ""
 
 
